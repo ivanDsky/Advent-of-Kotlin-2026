@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Advent of Code day setup.
+
+  ./aoc [day]          create src/DayXX.kt, download input, extract example + expected answers
+  ./aoc run [day]      run DayXX via Gradle
+
+Day defaults to today's puzzle (unlocks at midnight America/New_York).
+Re-running setup is safe: existing files are kept, and answers missing from
+src/DayXX_test_answers.txt are filled in (e.g. part 2's after you solve part 1).
+
+Session cookie: AOC_SESSION env var or a `.aoc-session` file in the project root.
+"""
+import argparse
+import html
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "src"
+AOC_TZ = ZoneInfo("America/New_York")
+USER_AGENT = os.environ.get("AOC_USER_AGENT", "aoc-kotlin-setup-script (python urllib)")
+RETRY_FOR_SECONDS = 600  # keep retrying transient failures for up to 10 minutes
+RETRY_MAX_DELAY = 30
+
+TEMPLATE = """\
+package {pkg}
+
+import utils.*
+
+fun main() = day("{name}") {{
+    part1 {{
+        TODO()
+    }}
+
+    part2 {{
+        TODO()
+    }}
+}}
+"""
+
+
+def now_aoc():
+    return datetime.now(AOC_TZ)
+
+
+def default_day():
+    now = now_aoc()
+    if now.month == 12:
+        return now.day
+    if now.month == 11 and now.day == 30:
+        return 1  # setting up the evening before day 1
+    sys.exit("Not December: pass the day explicitly, e.g. ./aoc 3")
+
+
+def read_session():
+    token = os.environ.get("AOC_SESSION")
+    if not token:
+        path = ROOT / ".aoc-session"
+        if path.exists():
+            token = path.read_text().strip()
+    return token or None
+
+
+def fetch_once(url, session):
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    if session:
+        req.add_header("Cookie", f"session={session}")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8")
+
+
+def fetch(url, session, what, retry_404):
+    """Fetches with retries on overload and timeouts; on 404 only when retry_404 (just unlocked). None on failure."""
+    deadline = time.monotonic() + RETRY_FOR_SECONDS
+    delay, attempt = 1, 1
+    while True:
+        try:
+            return fetch_once(url, session)
+        except urllib.error.HTTPError as e:
+            if e.code == 400:
+                print(f"  error   {what}: HTTP 400 (session cookie expired or wrong?)")
+                return None
+            if e.code == 404 and not retry_404:
+                print(f"  error   {what}: HTTP 404 (no such puzzle)")
+                return None
+            if e.code not in (404, 429) and e.code < 500:
+                print(f"  error   {what}: HTTP {e.code}")
+                return None
+            reason = f"HTTP {e.code}"
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            reason = getattr(e, "reason", None) or e.__class__.__name__
+        if time.monotonic() + delay > deadline:
+            print(f"  error   {what}: giving up after {attempt} attempts ({reason}); re-run ./aoc later")
+            return None
+        print(f"  retry   {what}: {reason}, attempt {attempt}, next in {delay}s")
+        time.sleep(delay)
+        delay, attempt = min(delay * 2, RETRY_MAX_DELAY), attempt + 1
+
+
+def wait_for_unlock(year, day):
+    unlock = datetime(year, 12, day, tzinfo=AOC_TZ)
+    while True:
+        left = (unlock - now_aoc()).total_seconds()
+        if left <= 0:
+            if left > -2:
+                time.sleep(2)  # small grace period for the server
+            return
+        h, rem = divmod(int(left), 3600)
+        m, s = divmod(rem, 60)
+        print(f"\rDay {day} unlocks in {h:02d}:{m:02d}:{s:02d} ", end="", flush=True)
+        time.sleep(min(left, 1))
+        if left <= 1:
+            print()
+
+
+def strip_tags(fragment):
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment))
+
+
+def parse_puzzle(page):
+    """Returns (example text or None, {part: answer guess})."""
+    articles = re.findall(r'<article class="day-desc">(.*?)</article>', page, re.S)
+    example = None
+    if articles:
+        block = re.search(r"<pre><code>(.*?)</code></pre>", articles[0], re.S)
+        if block:
+            example = strip_tags(block.group(1))
+    answers = {}
+    for part, article in enumerate(articles, start=1):
+        # The example's answer is usually the last emphasised code span in the part's text.
+        hits = re.findall(r"<code><em>(.*?)</em></code>|<em><code>(.*?)</code></em>", article, re.S)
+        if hits:
+            a, b = hits[-1]
+            answers[part] = strip_tags(a or b).strip()
+    return example, answers
+
+
+def is_blank(path):
+    return not path.exists() or not path.read_text().strip()
+
+
+def ensure_file(path, content=""):
+    if not path.exists():
+        path.write_text(content)
+        print(f"  create  {path.relative_to(ROOT)}")
+
+
+def fill_if_blank(path, content):
+    if not is_blank(path):
+        print(f"  keep    {path.relative_to(ROOT)} (not empty)")
+        return
+    path.write_text(content)
+    print(f"  fill    {path.relative_to(ROOT)}")
+
+
+def merge_answers(path, guesses):
+    existing = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            m = re.match(r"\s*part(\d+)\s*=\s*(.*)", line)
+            if m:
+                existing[int(m.group(1))] = m.group(2).strip()
+    added = {p: a for p, a in guesses.items() if p not in existing}
+    if not added:
+        return
+    merged = {**existing, **added}
+    path.write_text("".join(f"part{p}={a}\n" for p, a in sorted(merged.items())))
+    for p, a in sorted(added.items()):
+        print(f"  answer  part{p}={a}  (guessed from the puzzle text; edit {path.name} if wrong)")
+
+
+def setup(year, day, no_wait):
+    name = f"Day{day:02d}"
+    SRC.mkdir(exist_ok=True)
+    print(f"{name} ({year})")
+
+    kt_path = SRC / f"{name}.kt"
+    input_path = SRC / f"{name}.txt"
+    test_path = SRC / f"{name}_test.txt"
+    test2_path = SRC / f"{name}_test2.txt"  # paste part 2's example here if it differs
+    answers_path = SRC / f"{name}_test_answers.txt"
+    ensure_file(kt_path, TEMPLATE.format(name=name, pkg=name.lower()))
+    for path in (input_path, test_path, test2_path, answers_path):
+        ensure_file(path)
+
+    if datetime(year, 12, day, tzinfo=AOC_TZ) > now_aoc():
+        if no_wait:
+            print("  puzzle not unlocked yet; skipping download (re-run later)")
+            return
+        wait_for_unlock(year, day)
+
+    session = read_session()
+    just_unlocked = (now_aoc() - datetime(year, 12, day, tzinfo=AOC_TZ)).total_seconds() < 15 * 60
+    base = f"https://adventofcode.com/{year}/day/{day}"
+
+    if not is_blank(input_path):
+        print(f"  keep    {input_path.relative_to(ROOT)} (not empty)")
+    elif not session:
+        print("  skip    input download: set AOC_SESSION or create .aoc-session")
+    else:
+        data = fetch(f"{base}/input", session, "input", just_unlocked)
+        if data is not None:
+            fill_if_blank(input_path, data)
+
+    page = fetch(base, session, "puzzle page", just_unlocked)
+    if page is None:
+        return
+    example, answers = parse_puzzle(page)
+    if example is None:
+        print(f"  warn    no example block found; fill {test_path.relative_to(ROOT)} by hand")
+    else:
+        fill_if_blank(test_path, example.rstrip("\n") + "\n")
+    merge_answers(answers_path, answers)
+
+
+def run(day):
+    gradlew = ROOT / "gradlew"
+    cmd = [str(gradlew), "-q", "run", f"-Pday={day:02d}"]
+    sys.exit(subprocess.call(cmd, cwd=ROOT))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("args", nargs="*", help="[run] [day]")
+    parser.add_argument("--year", type=int, default=now_aoc().year)
+    parser.add_argument("--no-wait", action="store_true", help="don't wait for the puzzle to unlock")
+    opts = parser.parse_args()
+
+    args = list(opts.args)
+    command = "setup"
+    if args and args[0] in ("run", "setup", "new"):
+        command = args.pop(0)
+        command = "setup" if command == "new" else command
+    day = int(args[0]) if args else default_day()
+    if not 1 <= day <= 25:
+        sys.exit(f"Day must be 1..25, got {day}")
+
+    if command == "run":
+        run(day)
+    else:
+        setup(opts.year, day, opts.no_wait)
+
+
+if __name__ == "__main__":
+    main()

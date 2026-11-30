@@ -1,0 +1,12 @@
+.gradle
+.idea
+.kotlin/
+build
+local.properties
+
+# Puzzle inputs, examples and expected answers: AoC asks not to publish them
+src/**/*.txt
+.aoc-cache/
+
+# Session cookie
+.aoc-session

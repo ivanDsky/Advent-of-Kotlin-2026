@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Advent of Code day setup.
 
-  ./aoc [day]          create src/DayXX.kt, download input, extract example + expected answers
+  ./aoc [day]          create src/dayXX/DayXX.kt, download input, extract example + expected answers
   ./aoc run [day]      run DayXX via Gradle
 
 Day defaults to today's puzzle (unlocks at midnight America/New_York).
 Re-running setup is safe: existing files are kept, and answers missing from
-src/DayXX_test_answers.txt are filled in (e.g. part 2's after you solve part 1).
+src/dayXX/DayXX_test_answers.txt are filled in (e.g. part 2's after you solve part 1).
 
 Session cookie: AOC_SESSION env var or a `.aoc-session` file in the project root.
 """
@@ -35,14 +35,22 @@ package {pkg}
 
 import utils.*
 
-fun main() = day("{name}") {{
-    part1 {{
-        TODO()
+fun main() {{
+    fun part1(input: List<String>): Long {{
+        return 0
     }}
 
-    part2 {{
-        TODO()
+    fun part2(input: List<String>): Long {{
+        return 0
     }}
+
+    val input = readInput("{name}")
+    part1(input).println()
+    part2(input).println()
+
+    val testInput = readInput("{name}_test")
+    checkExample("{name}_test", 1, part1(testInput))
+    checkExample("{name}_test", 2, part2(testInput))
 }}
 """
 
@@ -179,16 +187,16 @@ def merge_answers(path, guesses):
 
 def setup(year, day, no_wait):
     name = f"Day{day:02d}"
-    SRC.mkdir(exist_ok=True)
+    folder = SRC / name.lower()
+    folder.mkdir(parents=True, exist_ok=True)
     print(f"{name} ({year})")
 
-    kt_path = SRC / f"{name}.kt"
-    input_path = SRC / f"{name}.txt"
-    test_path = SRC / f"{name}_test.txt"
-    test2_path = SRC / f"{name}_test2.txt"  # paste part 2's example here if it differs
-    answers_path = SRC / f"{name}_test_answers.txt"
+    kt_path = folder / f"{name}.kt"
+    input_path = folder / f"{name}.txt"
+    test_path = folder / f"{name}_test.txt"
+    answers_path = folder / f"{name}_test_answers.txt"
     ensure_file(kt_path, TEMPLATE.format(name=name, pkg=name.lower()))
-    for path in (input_path, test_path, test2_path, answers_path):
+    for path in (input_path, test_path, answers_path):
         ensure_file(path)
 
     if datetime(year, 12, day, tzinfo=AOC_TZ) > now_aoc():

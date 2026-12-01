@@ -6,18 +6,24 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.readText
 
 /**
+ * Path of an input file: "Day05_test" -> src/day05/Day05_test.txt.
+ */
+fun inputPath(name: String): Path = Path("src/${name.substringBefore('_').lowercase()}/$name.txt")
+
+/**
  * Reads the given input txt file as string.
  */
-fun readRawInput(name: String) = Path("src/$name.txt").readText().trim()
+fun readRawInput(name: String) = inputPath(name).readText().trim()
 
 /**
  * Reads lines from the given input txt file.
  */
-fun readInput(name: String) = Path("src/$name.txt").readText().trim().lines()
+fun readInput(name: String) = inputPath(name).readText().trim().lines()
 
 /**
  * Converts string to md5 hash.

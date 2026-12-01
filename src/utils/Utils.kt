@@ -33,6 +33,8 @@ fun String.md5() = BigInteger(1, MessageDigest.getInstance("MD5").digest(toByteA
     .padStart(32, '0')
 
 private val numberRegex = Regex("-?\\d+")
+fun List<String>.toIntList() = this.map(String::toInt)
+fun List<String>.toLongList() = this.map(String::toLong)
 fun String.toIntList(): List<Int> = numberRegex.findAll(this).map { it.value.toInt() }.toList()
 fun String.toLongList(): List<Long> = numberRegex.findAll(this).map { it.value.toLong() }.toList()
 

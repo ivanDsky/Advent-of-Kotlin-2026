@@ -5,8 +5,7 @@ import utils.*
 fun main() {
     fun List<String>.solution(isMostCommon: Boolean): Long {
         val ids = this.toIntList()
-        val count = mutableMapOf<Int, Int>()
-        ids.forEach { id -> count[id] = count.getOrDefault(id, 0) + 1 }
+        val count = ids.groupingBy { it }.eachCount()
         val best = count.toList().sortedBy { it.second * (if (isMostCommon) -1 else 1) }
         return best[0].first * best[1].first * best[2].first.toLong()
     }

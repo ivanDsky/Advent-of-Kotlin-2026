@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Advent of Code day setup.
 
-  ./aoc [day]          create src/dayXX/DayXX.kt, download input, extract example + expected answers
+  ./aoc [day]          create src/dayXX/DayXX.kt, download input, extract examples + expected answers
   ./aoc run [day]      run DayXX via Gradle
 
 Day defaults to today's puzzle (unlocks at midnight America/New_York).
-Re-running setup is safe: existing files are kept, and answers missing from
-src/dayXX/DayXX_test_answers.txt are filled in (e.g. part 2's after you solve part 1).
+Re-running setup is safe: non-empty inputs and examples are kept, and what's missing is added
+(e.g. part 2's examples and answers after you solve part 1). All examples live in DayXX_test.txt,
+each under a "=== test part1=11 part2=33" line holding its expected answers.
 
 Session cookie: AOC_SESSION env var or a `.aoc-session` file in the project root.
 """
@@ -44,13 +45,11 @@ fun main() {{
         return 0
     }}
 
+    checkExamples("{name}", ::part1, ::part2)
+
     val input = readInput("{name}")
     part1(input).println()
     part2(input).println()
-
-    val testInput = readInput("{name}_test")
-    checkExample("{name}_test", 1, part1(testInput))
-    checkExample("{name}_test", 2, part2(testInput))
 }}
 """
 
@@ -133,22 +132,58 @@ def strip_tags(fragment):
     return html.unescape(re.sub(r"<[^>]+>", "", fragment))
 
 
+ANSWER = re.compile(r"<code><em>(.*?)</em></code>|<em><code>(.*?)</code></em>", re.S)
+
+
+def last_answer(fragment):
+    """The example's answer is usually the last emphasised code span after it."""
+    hits = ANSWER.findall(fragment)
+    return strip_tags(hits[-1][0] or hits[-1][1]).strip() if hits else None
+
+
+def introduces_example(text):
+    """True for "For example:" / "Here's a larger example:", not for "the same example sketch" illustrations."""
+    sentence = re.split(r"(?<=[.!?)])\s+", strip_tags(text).strip())[-1]
+    return bool(re.search(r"\bfor example\b|\b(an|another|\w+er) example\b[^.]*:$", sentence, re.I))
+
+
+def inline_examples(fragment):
+    """One-line examples: "<li><code>roygbv</code> would travel <code><em>11</em></code></li>"."""
+    found = []
+    for item in re.findall(r"<li>(.*?)</li>", fragment, re.S):
+        first = re.search(r"<code>([^<]+)</code>", item)
+        answer = ANSWER.search(item)
+        if first and answer and first.start() < answer.start():
+            found.append((strip_tags(first.group(1)), last_answer(item)))
+    return found
+
+
+def parse_article(article):
+    """Returns [(example text, answer guess or None)] found in one part's description."""
+    # A list right after "Here are a few more examples:" means inputs are one-liners and blocks are illustrations.
+    lists = re.findall(r"examples?:\s*</p>\s*<ul>(.*?)</ul>", article, re.S | re.I)
+    inline = [example for items in lists for example in inline_examples(items)]
+    if inline:
+        return inline
+    blocks = list(re.finditer(r"<pre><code>(.*?)</code></pre>", article, re.S))
+    chosen = [b for b in blocks if introduces_example(article[:b.start()])]
+    if not chosen:
+        inline = inline_examples(article)
+        if inline:
+            return inline
+        chosen = blocks[:1]
+    # A block's text starts at its intro paragraph: "a situation that takes <em>6</em> steps:" belongs to it.
+    starts = [max(article.rfind("<p>", 0, b.start()), 0) for b in chosen] + [len(article)]
+    return [
+        (strip_tags(b.group(1)), last_answer(article[starts[i]:starts[i + 1]]))
+        for i, b in enumerate(chosen)
+    ]
+
+
 def parse_puzzle(page):
-    """Returns (example text or None, {part: answer guess})."""
+    """Returns one (examples, last answer in the text) per part visible on the page."""
     articles = re.findall(r'<article class="day-desc">(.*?)</article>', page, re.S)
-    example = None
-    if articles:
-        block = re.search(r"<pre><code>(.*?)</code></pre>", articles[0], re.S)
-        if block:
-            example = strip_tags(block.group(1))
-    answers = {}
-    for part, article in enumerate(articles, start=1):
-        # The example's answer is usually the last emphasised code span in the part's text.
-        hits = re.findall(r"<code><em>(.*?)</em></code>|<em><code>(.*?)</code></em>", article, re.S)
-        if hits:
-            a, b = hits[-1]
-            answers[part] = strip_tags(a or b).strip()
-    return example, answers
+    return [(parse_article(a), last_answer(a)) for a in articles]
 
 
 def is_blank(path):
@@ -169,20 +204,68 @@ def fill_if_blank(path, content):
     print(f"  fill    {path.relative_to(ROOT)}")
 
 
-def merge_answers(path, guesses):
-    existing = {}
-    if path.exists():
-        for line in path.read_text().splitlines():
-            m = re.match(r"\s*part(\d+)\s*=\s*(.*)", line)
-            if m:
-                existing[int(m.group(1))] = m.group(2).strip()
-    added = {p: a for p, a in guesses.items() if p not in existing}
-    if not added:
-        return
-    merged = {**existing, **added}
-    path.write_text("".join(f"part{p}={a}\n" for p, a in sorted(merged.items())))
-    for p, a in sorted(added.items()):
-        print(f"  answer  part{p}={a}  (guessed from the puzzle text; edit {path.name} if wrong)")
+TEST_HEADER = re.compile(r"=== test((?:\s+part\d+=\S*)*)\s*")
+
+
+def read_tests(path):
+    """Returns [(example text, {part: answer})]; text above the first header is a test without answers."""
+    tests = []
+    lines, answers = [], None
+    for line in path.read_text().splitlines() + ["=== test"]:
+        m = TEST_HEADER.fullmatch(line)
+        if not m:
+            lines.append(line)
+            continue
+        text = "\n".join(lines).strip("\n")
+        if text.strip() or answers:
+            tests.append((text, answers or {}))
+        lines = []
+        answers = {int(p): a for p, a in re.findall(r"part(\d+)=(\S*)", m.group(1))}
+    return tests
+
+
+def write_tests(path, tests):
+    blocks = []
+    for text, answers in tests:
+        header = " ".join(["=== test"] + [f"part{p}={a}" for p, a in sorted(answers.items())])
+        blocks.append(f"{header}\n{text}\n")
+    path.write_text("\n".join(blocks))
+
+
+def add_examples(path, parts):
+    tests = read_tests(path)
+    # Part 1's examples are only written once, so a test you edited or deleted doesn't come back.
+    had_tests = bool(tests)
+    changed = False
+
+    def add_answer(index, part, answer):
+        nonlocal changed
+        answers = tests[index][1]
+        if answer is None or part in answers:
+            return
+        answers[part] = re.sub(r"\s+", "", answer)
+        changed = True
+        print(f"  answer  test {index + 1}: part{part}={answers[part]}  (guessed; edit {path.name} if wrong)")
+
+    for part, (examples, fallback) in enumerate(parts, start=1):
+        for text, answer in examples:
+            index = next((i for i, t in enumerate(tests) if t[0].strip() == text.strip()), None)
+            if index is None:
+                if part == 1 and had_tests:
+                    continue
+                tests.append((text.strip("\n"), {}))
+                index = len(tests) - 1
+                changed = True
+                print(f"  add     test {index + 1} to {path.relative_to(ROOT)}")
+            add_answer(index, part, answer)
+        if not examples and fallback is not None and tests:
+            # The part reuses earlier examples; with several we can't tell which one the answer belongs to.
+            if len(tests) == 1:
+                add_answer(0, part, fallback)
+            elif not any(part in answers for _, answers in tests):
+                print(f"  note    part {part} reuses earlier examples; add part{part}=... to the right test in {path.name}")
+    if changed:
+        write_tests(path, tests)
 
 
 def setup(year, day, no_wait):
@@ -194,9 +277,8 @@ def setup(year, day, no_wait):
     kt_path = folder / f"{name}.kt"
     input_path = folder / f"{name}.txt"
     test_path = folder / f"{name}_test.txt"
-    answers_path = folder / f"{name}_test_answers.txt"
     ensure_file(kt_path, TEMPLATE.format(name=name, pkg=name.lower()))
-    for path in (input_path, test_path, answers_path):
+    for path in (input_path, test_path):
         ensure_file(path)
 
     if datetime(year, 12, day, tzinfo=AOC_TZ) > now_aoc():
@@ -221,12 +303,10 @@ def setup(year, day, no_wait):
     page = fetch(base, session, "puzzle page", just_unlocked)
     if page is None:
         return
-    example, answers = parse_puzzle(page)
-    if example is None:
-        print(f"  warn    no example block found; fill {test_path.relative_to(ROOT)} by hand")
-    else:
-        fill_if_blank(test_path, example.rstrip("\n") + "\n")
-    merge_answers(answers_path, answers)
+    parts = parse_puzzle(page)
+    if not any(examples for examples, _ in parts):
+        print(f"  warn    no example found; fill {test_path.relative_to(ROOT)} by hand")
+    add_examples(test_path, parts)
 
 
 def run(day):

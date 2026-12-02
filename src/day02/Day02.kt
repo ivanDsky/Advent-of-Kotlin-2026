@@ -48,7 +48,6 @@ fun main() {
     fun part2(input: List<String>): Long {
         val inp = input.first()
         val cnt = inp.groupingBy { it }.eachCount().toMutableMap()
-        println(cnt)
         var sum = 0L
         var current = 'r'
         while (true) {
@@ -60,11 +59,9 @@ fun main() {
         return sum
     }
 
+    checkExamples("Day02", ::part1, ::part2)
+
     val input = readInput("Day02")
     part1(input).println()
     part2(input).println()
-
-    val testInput = readInput("Day02_test")
-    checkExample("Day02_test", 1, part1(testInput))
-    checkExample("Day02_test", 2, part2(listOf("roygbvroygbvroygbv")))
 }

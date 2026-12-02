@@ -5,15 +5,15 @@ Advent of Code 2026 solutions in Kotlin.
 ## Daily workflow
 
 ```sh
-./aoc            # today's day: waits for unlock, creates src/DayXX.kt, input, example, expected answers
+./aoc            # today's day: waits for unlock, creates src/dayXX/ with template, input, examples, answers
 ./aoc 5          # a specific day (add --no-wait to skip waiting / --year 2025 for older puzzles)
 ./aoc run 5      # run Day05 (same as ./gradlew -q run -Pday=05)
 ```
 
-All four files below are created up front, empty if a download fails. Re-running `./aoc` fills any
-empty file and never overwrites a non-empty one. Downloads retry with backoff (1s → 30s, up to
+All three files below are created up front, empty if a download fails. Re-running `./aoc` fills any
+empty file, keeps your code, input and tests, and only adds missing examples and answers. Downloads retry with backoff (1s → 30s, up to
 10 minutes) on 404 right after unlock, 429, 5xx and network errors. Run it again after solving
-part 1 to add part 2's expected example answer.
+part 1 to add part 2's examples and expected answers.
 
 Try it on last year's puzzles: `./aoc 3 --year 2025`. That writes `src/day03/`, so delete that
 folder before the real Day 3.
@@ -25,12 +25,31 @@ Files per day (all `*.txt` are gitignored, as AoC asks not to publish inputs):
 |---|---|
 | `src/dayXX/DayXX.kt` | solution (`package dayXX`), from the template |
 | `src/dayXX/DayXX.txt` | your puzzle input (needs the session cookie) |
-| `src/dayXX/DayXX_test.txt` | first example block from the puzzle text |
-| `src/dayXX/DayXX_test_answers.txt` | `part1=…` / `part2=…`, guessed from the puzzle text; edit if wrong |
+| `src/dayXX/DayXX_test.txt` | all examples with their expected answers, guessed from the puzzle text |
 
-`readInput("Day05_test")` reads `src/day05/Day05_test.txt`. The template prints the real answers
-first, then runs `checkExample("DayXX_test", part, result)`, which prints ✓ on a match, the raw
-value when no answer is known, and throws on a mismatch.
+Each example sits under a separator line with its answers:
+
+```
+=== test part1=11
+roygbv
+
+=== test part1=35 part2=103
+vvvvvv
+```
+
+In the template,
+`checkExamples("DayXX", ::part1, ::part2)` first runs every example and prints ✓ or ✗ (a mismatch
+never throws), then the real answers are printed:
+
+- A part runs only on examples with an answer for it. If no example has one, it runs on all of them
+  and prints the values.
+- To add an example, add a `=== test` line and the input below it. A file without any `=== test` line
+  is one example without answers.
+- If a part takes extra parameters, pass a lambda: `checkExamples("Day08", { part1(it, 10) }, ::part2)`.
+
+Which blocks are examples is a guess: illustrations can slip in and examples can be missed, so
+glance at the file. When part 2 reuses several earlier examples, the script can't match the answers and
+leaves them for you to add.
 
 Utils live in `src/utils/` (`package utils`, imported with `import utils.*`): input parsing,
 Vec2/Vec3 grids and directions, ranges, union-find, BFS/Dijkstra, `parallelMap`.

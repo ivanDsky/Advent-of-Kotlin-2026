@@ -18,9 +18,7 @@ fun main() {
         return input.solution(false)
     }
 
-    val testInput = readInput("Day01_test")
-    checkExample("Day01_test", 1, part1(testInput))
-    checkExample("Day01_test", 2, part2(testInput))
+    checkExamples("Day01", ::part1, ::part2)
 
     val input = readInput("Day01")
     part1(input).println()

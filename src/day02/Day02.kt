@@ -3,46 +3,14 @@ package day02
 import utils.*
 
 fun main() {
-    fun Char.next() = when (this) {
-        'r' -> 'o'
-        'o' -> 'y'
-        'y' -> 'g'
-        'g' -> 'b'
-        'b' -> 'v'
-        'v' -> 'r'
-        else -> throw IllegalArgumentException("Illegal character $this")
-    }
-    fun Char.dist(char: Char): Int {
-        var cnt = 1
-        var current = this.next()
-        while (current != char) { cnt++; current = current.next() }
-        return cnt
-    }
+    val pattern = "roygbv"
+    fun Char.dist(to: Char): Int =
+        ((pattern.indexOf(to) - pattern.indexOf(this) + pattern.length) % pattern.length)
+            .let { if (it <= 0) pattern.length else it }
 
     fun part1(input: List<String>): Long {
         val inp = 'r' + input.first()
-        var sum = 0L
-        for (i in 0 until inp.lastIndex) {
-            sum += inp[i].dist(inp[i + 1])
-        }
-        return sum
-    }
-
-    fun Char.rotation(): String = when (this) {
-        'r' -> "oygbvr"
-        'o' -> "ygbvro"
-        'y' -> "gbvroy"
-        'g' -> "bvroyg"
-        'b' -> "vroygb"
-        'v' -> "roygbv"
-        else -> throw IllegalArgumentException("Illegal character $this")
-    }.reversed()
-
-    fun Char.furthest(map: Map<Char, Int>): Char? {
-        for (c in rotation()) {
-            if (map.getOrDefault(c, 0) > 0) return c
-        }
-        return null
+        return inp.zipWithNext { a, b -> a.dist(b) }.sum().toLong()
     }
 
     fun part2(input: List<String>): Long {
@@ -50,11 +18,12 @@ fun main() {
         val cnt = inp.groupingBy { it }.eachCount().toMutableMap()
         var sum = 0L
         var current = 'r'
-        while (true) {
-            val furthest = current.furthest(cnt) ?: break
+        while (cnt.isNotEmpty()) {
+            val furthest = cnt.keys.maxBy { current.dist(it) }
             sum += current.dist(furthest)
             current = furthest
             cnt[current] = cnt[current]!! - 1
+            if (cnt[current]!! <= 0) { cnt -= current }
         }
         return sum
     }

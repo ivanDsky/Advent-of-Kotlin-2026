@@ -4,37 +4,35 @@ import utils.*
 
 fun main() {
     fun part1(input: List<String>): Long {
-        val pos = input.flatMapIndexed { x, string -> string.mapIndexed { y, ch -> if (ch == '#') Vec2(x,y) else null } }
-            .filterNotNull()
-            .sortedBy { it.y }
-            .sortedBy { it.x }
-        var sum = 0L
+        val pos = input.flatMapIndexed { x, string ->
+            string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
+        }.toSet()
+        val ans = mutableSetOf<List<Vec2>>()
         for (p1 in pos)
-            for (p2 in pos)
-                if (p1.x == p2.x && p1.y < p2.y)
-                for (p3 in pos)
-                    if (p1.y == p3.y && p1.x < p3.x && (p2.y - p1.y == p3.x - p2.x))
-                    for (p4 in pos) {
-                        if (p2.y == p4.y && p3.x == p4.x)
-                            sum++
-                    }
-        return sum
+            for (p2 in pos) {
+                if (!(p1.x == p2.x && p1.y < p2.y)) continue
+                val p3 = (p2 + (p2 - p1).rotate90())
+                if (p3 !in pos) continue
+                val p4 = (p3 + (p3 - p2).rotate90())
+                if (p4 !in pos) continue
+                ans += listOf(p1, p2, p3, p4).sorted()
+            }
+        return ans.size.toLong()
     }
 
     fun part2(input: List<String>): Long {
-        val pos = input.flatMapIndexed { x, string -> string.mapIndexed { y, ch -> if (ch == '#') Vec2(x,y) else null } }
-            .filterNotNull()
-            .sortedBy { it.y }
-            .sortedBy { it.x }
+        val pos = input.flatMapIndexed { x, string ->
+            string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
+        }.toSet()
         val ans = mutableSetOf<List<Vec2>>()
         for (p1 in pos)
             for (p2 in pos) {
                 if (p1 == p2) continue
-                val p3 = (p2 + Vec2((p2 - p1).y, -(p2 - p1).x))
-                if (!pos.contains(p3)) continue
-                val p4 = (p3 + Vec2((p3 - p2).y, -(p3 - p2).x))
-                if (!pos.contains(p4)) continue
-                ans+= listOf(p1, p2, p3, p4).sortedBy { it.x }.sortedBy { it.y }
+                val p3 = (p2 + (p2 - p1).rotate90())
+                if (p3 !in pos) continue
+                val p4 = (p3 + (p3 - p2).rotate90())
+                if (p4 !in pos) continue
+                ans += listOf(p1, p2, p3, p4).sorted()
             }
         return ans.size.toLong()
     }

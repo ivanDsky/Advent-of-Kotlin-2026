@@ -2,17 +2,19 @@ package utils
 
 import kotlin.math.sqrt
 
-data class Vec2(val x: Long, val y: Long) {
+data class Vec2(val x: Long, val y: Long) : Comparable<Vec2> {
     constructor(x: Int, y: Int): this(x.toLong(), y.toLong())
 
     operator fun plus(other: Vec2) = Vec2(x + other.x, y + other.y)
     operator fun minus(other: Vec2) = Vec2(x - other.x, y - other.y)
     operator fun times(other: Long) = Vec2(x * other, y * other)
     override fun toString(): String = "($x, $y)"
+    override fun compareTo(other: Vec2): Int = x.compareTo(other.x).let { if (it == 0) y.compareTo(other.y) else it }
 }
 
 fun Vec2.dot(other: Vec2): Long = x * other.x + y * other.y
 fun Vec2.length() = sqrt((x * x + y * y).toDouble())
+fun Vec2.rotate90(): Vec2 = Vec2(-y, x)
 
 val Vec2.i: Int get() = x.toInt()
 val Vec2.j: Int get() = y.toInt()
@@ -23,12 +25,17 @@ operator fun<T> List<MutableList<T>>.set(vec2: Vec2, value: T) { this[vec2.i][ve
 infix fun<T> Vec2.inBounds(list: List<List<T>>) = i in list.indices && j in list[0].indices
 infix fun<T> Vec2.notInBounds(list: List<List<T>>) = !inBounds(list)
 
-data class Vec3(val x: Long, val y: Long, var z: Long) {
+data class Vec3(val x: Long, val y: Long, var z: Long): Comparable<Vec3> {
     constructor(x: Int, y: Int, z: Int): this(x.toLong(), y.toLong(), z.toLong())
     operator fun plus(other: Vec3) = Vec3(x + other.x, y + other.y, z + other.z)
     operator fun minus(other: Vec3) = Vec3(x - other.x, y - other.y, z - other.z)
     operator fun times(other: Long) = Vec3(x * other, y * other, z * other)
     override fun toString(): String = "($x, $y, $z)"
+    override fun compareTo(other: Vec3): Int {
+        if (x.compareTo(other.x) != 0) return x.compareTo(other.x)
+        if (y.compareTo(other.y) != 0) return y.compareTo(other.y)
+        return z.compareTo(other.z)
+    }
 }
 val Vec3.i: Int get() = x.toInt()
 val Vec3.j: Int get() = y.toInt()

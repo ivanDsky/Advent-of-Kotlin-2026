@@ -3,6 +3,7 @@
 
   ./aoc [day]          create src/dayXX/DayXX.kt, download input, extract examples + expected answers
   ./aoc run [day]      run DayXX via Gradle
+  ./aoc leaderboard [day]   private leaderboard per part with your positions (all days by default; alias: lb)
 
 Day defaults to today's puzzle (unlocks at midnight America/New_York).
 Re-running setup is safe: non-empty inputs and examples are kept, and what's missing is added
@@ -10,9 +11,11 @@ Re-running setup is safe: non-empty inputs and examples are kept, and what's mis
 each under a "=== test part1=11 part2=33" line holding its expected answers.
 
 Session cookie: AOC_SESSION env var or a `.aoc-session` file in the project root.
+Leaderboard: AOC_LEADERBOARD env var or a `.aoc-leaderboard` file holding "<leaderboard id> <your user id>".
 """
 import argparse
 import html
+import json
 import os
 import re
 import subprocess
@@ -30,6 +33,7 @@ AOC_TZ = ZoneInfo("America/New_York")
 USER_AGENT = os.environ.get("AOC_USER_AGENT", "aoc-kotlin-setup-script (python urllib)")
 RETRY_FOR_SECONDS = 600  # keep retrying transient failures for up to 10 minutes
 RETRY_MAX_DELAY = 30
+LEADERBOARD_CACHE_SECONDS = 15 * 60  # AoC asks not to request a leaderboard more often than this
 
 TEMPLATE = """\
 package {pkg}
@@ -96,7 +100,7 @@ def fetch(url, session, what, retry_404):
                 print(f"  error   {what}: HTTP 400 (session cookie expired or wrong?)")
                 return None
             if e.code == 404 and not retry_404:
-                print(f"  error   {what}: HTTP 404 (no such puzzle)")
+                print(f"  error   {what}: HTTP 404 (not found)")
                 return None
             if e.code not in (404, 429) and e.code < 500:
                 print(f"  error   {what}: HTTP {e.code}")
@@ -315,23 +319,114 @@ def run(day):
     sys.exit(subprocess.call(cmd, cwd=ROOT))
 
 
+def load_leaderboard(year, board):
+    """Returns (data, age of the copy in seconds); downloads at most once per 15 minutes."""
+    cache = ROOT / ".aoc-cache" / f"leaderboard_{year}_{board}.json"
+    age = time.time() - cache.stat().st_mtime if cache.exists() else None
+    if age is not None and age < LEADERBOARD_CACHE_SECONDS:
+        return json.loads(cache.read_text()), age
+    session = read_session()
+    if not session:
+        sys.exit("The leaderboard needs a session cookie: set AOC_SESSION or create .aoc-session")
+    url = f"https://adventofcode.com/{year}/leaderboard/private/view/{board}.json"
+    text = fetch(url, session, "leaderboard", False)
+    try:
+        data = json.loads(text) if text is not None else None
+    except ValueError:
+        print("  error   leaderboard: not JSON (cookie expired, or you're not a member of it?)")
+        data = None
+    if data is not None:
+        cache.parent.mkdir(exist_ok=True)
+        cache.write_text(text)
+        return data, 0
+    if age is None:
+        sys.exit(1)
+    return json.loads(cache.read_text()), age
+
+
+def clock(seconds):
+    return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+
+
+def member_name(member):
+    return member["name"] or f"(anonymous #{member['id']})"
+
+
+def leaderboard(year, only_day, top):
+    path = ROOT / ".aoc-leaderboard"
+    config = os.environ.get("AOC_LEADERBOARD") or (path.read_text() if path.exists() else "")
+    ids = config.split()
+    if not ids or not all(i.isdigit() for i in ids):
+        sys.exit('Put "<leaderboard id> <your user id>" in .aoc-leaderboard (or AOC_LEADERBOARD)')
+    me = int(ids[1]) if len(ids) > 1 else None
+    data, age = load_leaderboard(year, ids[0])
+    members = list(data["members"].values())
+
+    def row(rank, member, value):
+        mark = ">" if member["id"] == me else " "
+        return f"{mark}{rank:>3}  {member_name(member)[:24]:<24} {value:>8}"
+
+    def shown(rows):
+        return [row(*r) for i, r in enumerate(rows) if i < top or r[1]["id"] == me]
+
+    print(f"Leaderboard {ids[0]} ({year}), {len(members)} members, updated {int(age // 60)} min ago")
+    if only_day is None:
+        ranked = sorted(members, key=lambda m: (-m["local_score"], m["last_star_ts"]))
+        print("\nOverall")
+        print("\n".join(shown([
+            (1 + sum(o["local_score"] > m["local_score"] for o in members), m, m["local_score"]) for m in ranked
+        ])))
+
+    days = sorted({int(d) for m in members for d in m["completion_day_level"]})
+    if only_day is not None:
+        days = [d for d in days if d == only_day]
+    if not days:
+        print("\nNo stars yet.")
+    mine = []
+    for day in days:
+        unlock = int(datetime(year, 12, day, tzinfo=AOC_TZ).timestamp())
+        columns = []
+        for part in (1, 2):
+            solved = []
+            for m in members:
+                star = m["completion_day_level"].get(str(day), {}).get(str(part))
+                if star:
+                    solved.append((star["get_star_ts"], star["star_index"], m))
+            solved.sort(key=lambda s: s[:2])
+            rows = [(i, m, clock(ts - unlock)) for i, (ts, _, m) in enumerate(solved, start=1)]
+            mine += [(day, part, rank, len(rows), took) for rank, m, took in rows if m["id"] == me]
+            columns.append([f" Day {day} part {part} ({len(rows)} solved)"] + shown(rows))
+        print()
+        for i in range(max(map(len, columns))):
+            left, right = (c[i] if i < len(c) else "" for c in columns)
+            print(f"{left:<42}  {right}".rstrip())
+    if mine:
+        print("\nYour positions")
+        for day, part, rank, total, took in mine:
+            print(f"  Day {day:>2} part {part}: {rank:>3} of {total:<3} {took:>8}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("args", nargs="*", help="[run] [day]")
+    parser.add_argument("args", nargs="*", help="[run | leaderboard] [day]")
     parser.add_argument("--year", type=int, default=now_aoc().year)
     parser.add_argument("--no-wait", action="store_true", help="don't wait for the puzzle to unlock")
+    parser.add_argument("--top", type=int, default=10, help="leaderboard rows per part (default 10)")
     opts = parser.parse_args()
 
     args = list(opts.args)
     command = "setup"
-    if args and args[0] in ("run", "setup", "new"):
+    if args and args[0] in ("run", "setup", "new", "leaderboard", "lb"):
         command = args.pop(0)
         command = "setup" if command == "new" else command
-    day = int(args[0]) if args else default_day()
-    if not 1 <= day <= 25:
+    is_leaderboard = command in ("leaderboard", "lb")
+    day = int(args[0]) if args else None if is_leaderboard else default_day()
+    if day is not None and not 1 <= day <= 25:
         sys.exit(f"Day must be 1..25, got {day}")
 
-    if command == "run":
+    if is_leaderboard:
+        leaderboard(opts.year, day, opts.top)
+    elif command == "run":
         run(day)
     else:
         setup(opts.year, day, opts.no_wait)

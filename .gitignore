@@ -10,3 +10,6 @@ src/**/*.txt
 
 # Session cookie
 .aoc-session
+
+# Private leaderboard id and own user id
+.aoc-leaderboard

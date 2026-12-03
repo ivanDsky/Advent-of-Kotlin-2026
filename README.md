@@ -8,6 +8,8 @@ Advent of Code 2026 solutions in Kotlin.
 ./aoc            # today's day: waits for unlock, creates src/dayXX/ with template, input, examples, answers
 ./aoc 5          # a specific day (add --no-wait to skip waiting / --year 2025 for older puzzles)
 ./aoc run 5      # run Day05 (same as ./gradlew -q run -Pday=05)
+./aoc leaderboard     # private leaderboard for every day and part, with your positions (alias: lb)
+./aoc leaderboard 3   # only day 3; --top 20 for more rows, --year 2025 for older events
 ```
 
 All three files below are created up front, empty if a download fails. Re-running `./aoc` fills any
@@ -53,6 +55,13 @@ leaves them for you to add.
 
 Utils live in `src/utils/` (`package utils`, imported with `import utils.*`): input parsing,
 Vec2/Vec3 grids and directions, ranges, union-find, BFS/Dijkstra, `parallelMap`.
+
+## Leaderboard
+
+Put `<leaderboard id> <your user id>` in `.aoc-leaderboard` (gitignored) or export `AOC_LEADERBOARD`.
+The leaderboard id is the number in its URL; your user id is shown as `(anonymous user #…)` in AoC's
+settings. Your rows are marked with `>`. It needs the session cookie, and the download is cached for
+15 minutes in `.aoc-cache/`, as AoC asks. Times are counted from the puzzle's unlock.
 
 ## Session cookie
 

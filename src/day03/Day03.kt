@@ -7,7 +7,7 @@ fun main() {
         val pos = input.flatMapIndexed { x, string ->
             string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
         }.toSet()
-        val ans = mutableSetOf<List<Vec2>>()
+        var ans = 0L
         for (p1 in pos)
             for (p2 in pos) {
                 if (!(p1.x == p2.x && p1.y < p2.y)) continue
@@ -15,26 +15,26 @@ fun main() {
                 if (p3 !in pos) continue
                 val p4 = (p3 + (p3 - p2).rotate90())
                 if (p4 !in pos) continue
-                ans += listOf(p1, p2, p3, p4).sorted()
+                ans++
             }
-        return ans.size.toLong()
+        return ans
     }
 
     fun part2(input: List<String>): Long {
         val pos = input.flatMapIndexed { x, string ->
             string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
         }.toSet()
-        val ans = mutableSetOf<List<Vec2>>()
+        var ans = 0L
         for (p1 in pos)
             for (p2 in pos) {
-                if (p1 == p2) continue
+                if (!(p1.x <= p2.x && p1.y < p2.y)) continue
                 val p3 = (p2 + (p2 - p1).rotate90())
                 if (p3 !in pos) continue
                 val p4 = (p3 + (p3 - p2).rotate90())
                 if (p4 !in pos) continue
-                ans += listOf(p1, p2, p3, p4).sorted()
+                ans++
             }
-        return ans.size.toLong()
+        return ans
     }
 
     checkExamples("Day03", ::part1, ::part2)

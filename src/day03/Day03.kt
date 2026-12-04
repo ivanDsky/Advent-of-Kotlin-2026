@@ -4,9 +4,7 @@ import utils.*
 
 fun main() {
     fun part1(input: List<String>): Long {
-        val pos = input.flatMapIndexed { x, string ->
-            string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
-        }.toSet()
+        val pos = input.findAll('#').toSet()
         var ans = 0L
         for (p1 in pos)
             for (p2 in pos) {
@@ -21,9 +19,7 @@ fun main() {
     }
 
     fun part2(input: List<String>): Long {
-        val pos = input.flatMapIndexed { x, string ->
-            string.mapIndexedNotNull { y, ch -> if (ch == '#') Vec2(x,y) else null }
-        }.toSet()
+        val pos = input.findAll('#').toSet()
         var ans = 0L
         for (p1 in pos)
             for (p2 in pos) {

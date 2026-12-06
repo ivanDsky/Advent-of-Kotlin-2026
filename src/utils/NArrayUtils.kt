@@ -46,7 +46,8 @@ operator fun<T> List<List<List<T>>>.get(vec3: Vec3) = this[vec3.i][vec3.j][vec3.
 operator fun<T> List<List<MutableList<T>>>.set(vec3: Vec3, value: T) { this[vec3.i][vec3.j][vec3.k] = value }
 
 val DIRS4 = listOf(Vec2(-1, 0), Vec2(0, 1), Vec2(1, 0), Vec2(0, -1))
-val DIRS8 = DIRS4 + listOf(Vec2(-1, -1), Vec2(-1, 1), Vec2(1, 1), Vec2(1, -1))
+val DIRSD = listOf(Vec2(-1, -1), Vec2(-1, 1), Vec2(1, -1), Vec2(1, 1))
+val DIRS8 = listOf(Vec2(-1, -1), Vec2(-1, 0),Vec2(-1, 1), Vec2(0, 1), Vec2(1, 1), Vec2(1, 0), Vec2(1, -1), Vec2(0, -1))
 
 fun Vec2.neighbors4(): List<Vec2> = DIRS4.map { this + it }
 fun Vec2.neighbors8(): List<Vec2> = DIRS8.map { this + it }

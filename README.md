@@ -54,7 +54,7 @@ glance at the file. When part 2 reuses several earlier examples, the script can'
 leaves them for you to add.
 
 Utils live in `src/utils/` (`package utils`, imported with `import utils.*`): input parsing,
-Vec2/Vec3 grids and directions, ranges, union-find, BFS/Dijkstra, `parallelMap`.
+Vec2/Vec3 grids and directions, ranges, union-find, BFS/Dijkstra, `parallelMap`, `variants(length)` and `permutations()`.
 
 ## Leaderboard
 

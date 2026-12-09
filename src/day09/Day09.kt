@@ -88,9 +88,22 @@ fun main() {
         return ans
     }
 
+    fun List<List<Char>>.closesSmallLoop(pos: Vec2, char: Char): Boolean {
+        var cur = pos
+        var dir = DIRS4.first { connect[char]!![Vec2(1, 1) + it] == '1' }
+        var len = 0
+        while (true) {
+            cur += dir
+            len++
+            if (cur == pos) return len < sumOf { row -> row.count { it != '#' } }
+            if (cur notInBounds this || this[cur] == '.' || this[cur] == '#') return false
+            dir = DIRS4.first { it != dir * -1 && connect[this[cur]]!![Vec2(1, 1) + it] == '1' }
+        }
+    }
+
     fun List<List<Char>>.getState(pos: Vec2): State {
         val n = this.neighbours(pos)
-        val good = "|-FJL7".filter { n.tryOn(it) }
+        val good = "|-FJL7".filter { n.tryOn(it) && !closesSmallLoop(pos, it) }
         return State(pos, good)
     }
 
@@ -102,6 +115,8 @@ fun main() {
         while (queue.firstOrNull()?.variants?.length == 1) {
             val (p, v) = queue.first()
             queue -= State(p, v)
+            val fresh = grid.getState(p)
+            if (fresh.variants != v) { queue += fresh; continue }
             grid[p] = v[0]
             for(dir in DIRS4) {
                 val npos = p + dir
@@ -186,7 +201,6 @@ fun main() {
         val grid = input.toMutableGrid()
         solveR(grid)
 
-        grid.forEach { it.joinToString("").println() }
         return cost(grid)
     }
 

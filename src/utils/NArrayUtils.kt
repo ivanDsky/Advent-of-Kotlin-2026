@@ -63,6 +63,11 @@ fun List<CharSequence>.positions(): Sequence<Vec2> = sequence {
     for (i in indices) for (j in this@positions[i].indices) yield(Vec2(i, j))
 }
 
+@JvmName("positions1")
+fun<T> List<List<T>>.positions(): Sequence<Vec2> = sequence {
+    for (i in indices) for (j in this@positions[i].indices) yield(Vec2(i, j))
+}
+
 fun List<CharSequence>.findAll(c: Char): List<Vec2> = positions().filter { this[it] == c }.toList()
 fun List<CharSequence>.find(c: Char): Vec2 = positions().first { this[it] == c }
 

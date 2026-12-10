@@ -7,6 +7,7 @@ data class Vec2(val x: Long, val y: Long) : Comparable<Vec2> {
 
     operator fun plus(other: Vec2) = Vec2(x + other.x, y + other.y)
     operator fun minus(other: Vec2) = Vec2(x - other.x, y - other.y)
+    operator fun unaryMinus() = Vec2(-x, -y)
     operator fun times(other: Long) = Vec2(x * other, y * other)
     operator fun div(other: Long) = Vec2(x / other, y / other)
     override fun toString(): String = "($x, $y)"

@@ -57,11 +57,13 @@ fun main() {
         )
     )
 
+    val cen = Vec2(1,1)
+
     fun Char.canConnect(other: Char, dir: Vec2): Boolean {
         if (other == '.') return true
         val curr = connect[this] ?: error("can't connect $this to $other")
         val ot = connect[other] ?: error("can't connect $this to $other")
-        return curr[Vec2(1,1) + dir] == ot[Vec2(1,1) - dir]
+        return curr[cen + dir] == ot[cen - dir]
     }
 
     fun List<Char>.tryOn(char: Char): Boolean = zip(DIRS4).all { (c, dir) -> char.canConnect(c, dir) }
@@ -88,16 +90,23 @@ fun main() {
         return ans
     }
 
+    fun Char.findDir(prevDir: Vec2? = null): Vec2 {
+        val shape = connect[this] ?: error("can't connect $this to $this")
+        return DIRS4.first { shape[cen + it] == '1' && -it != prevDir}
+    }
+
+    fun List<List<Char>>.requiredLoopSize() = sumOf { row -> row.count { it != '#' } }
+
     fun List<List<Char>>.closesSmallLoop(pos: Vec2, char: Char): Boolean {
         var cur = pos
-        var dir = DIRS4.first { connect[char]!![Vec2(1, 1) + it] == '1' }
+        var dir = char.findDir()
         var len = 0
         while (true) {
             cur += dir
             len++
-            if (cur == pos) return len < sumOf { row -> row.count { it != '#' } }
+            if (cur == pos) return len < requiredLoopSize()
             if (cur notInBounds this || this[cur] == '.' || this[cur] == '#') return false
-            dir = DIRS4.first { it != dir * -1 && connect[this[cur]]!![Vec2(1, 1) + it] == '1' }
+            dir = this[cur].findDir(dir)
         }
     }
 

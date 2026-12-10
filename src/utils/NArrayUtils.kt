@@ -8,6 +8,7 @@ import utils.Vec2.Companion.s
 import utils.Vec2.Companion.se
 import utils.Vec2.Companion.sw
 import utils.Vec2.Companion.w
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class Vec2(val x: Long, val y: Long) : Comparable<Vec2> {
@@ -41,6 +42,7 @@ val DIRS8 = listOf(Vec2(-1, -1), Vec2(-1, 0),Vec2(-1, 1), Vec2(0, 1), Vec2(1, 1)
 
 fun Vec2.dot(other: Vec2): Long = x * other.x + y * other.y
 fun Vec2.length() = sqrt((x * x + y * y).toDouble())
+fun Vec2.manh() = abs(x) + abs(y)
 fun Vec2.rotate90(): Vec2 = Vec2(-y, x)
 
 val Vec2.i: Int get() = x.toInt()

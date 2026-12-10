@@ -43,16 +43,23 @@ fun main() {
         return ret
     }
 
-    fun List<Vec2>.startDist(other: List<Vec2>): Long =
-        zip(other).maxOf { (a, b) -> (a - b).manh() }
+    lateinit var bfsApprox: List<Map<Vec2, Int>>
+    fun List<Vec2>.approx(): Long = this.indices.maxOf { i ->
+        bfsApprox[i][this[i]]!!.toLong()
+    }
 
     fun Grid.solve2(): Long {
         val startPos = positions().filter { this[it] == '@' }.toList()
         val endPos = positions().filter { this[it] == 'S' }.toList()
         dist.clear()
         dist[startPos] = 0
+
+        bfsApprox = endPos.map { pos -> bfs(pos) { p ->
+            DIRS4.mapNotNull { if(this[p + it] != '#') p + it else null }
+        } }
+
         val queue = PriorityQueue<Pair<Long, List<Vec2>>>(compareBy { it.first })
-        queue += startPos.startDist(endPos) to startPos
+        queue += startPos.approx() to startPos
         while (queue.isNotEmpty()) {
             val pos = queue.poll().second
             val depth = dist.getValue(pos)
@@ -61,7 +68,7 @@ fun main() {
                 val npos = pos.move(this, dir)
                 if (depth + 1 >= (dist[npos] ?: Long.MAX_VALUE)) continue
                 dist[npos] = depth + 1
-                queue += depth + 1 + npos.startDist(endPos) to npos
+                queue += depth + 1 + npos.approx() to npos
             }
         }
         return -1L

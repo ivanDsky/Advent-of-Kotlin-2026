@@ -1,5 +1,13 @@
 package utils
 
+import utils.Vec2.Companion.e
+import utils.Vec2.Companion.n
+import utils.Vec2.Companion.ne
+import utils.Vec2.Companion.nw
+import utils.Vec2.Companion.s
+import utils.Vec2.Companion.se
+import utils.Vec2.Companion.sw
+import utils.Vec2.Companion.w
 import kotlin.math.sqrt
 
 data class Vec2(val x: Long, val y: Long) : Comparable<Vec2> {
@@ -12,7 +20,24 @@ data class Vec2(val x: Long, val y: Long) : Comparable<Vec2> {
     operator fun div(other: Long) = Vec2(x / other, y / other)
     override fun toString(): String = "($x, $y)"
     override fun compareTo(other: Vec2): Int = x.compareTo(other.x).let { if (it == 0) y.compareTo(other.y) else it }
+
+    companion object {
+        val zero = Vec2(0, 0)
+        val one = Vec2(1, 1)
+        val n = Vec2(0, -1)
+        val s = Vec2(0, 1)
+        val w = Vec2(-1, 0)
+        val e = Vec2(1, 0)
+        val ne = n + e
+        val nw = n + w
+        val se = s + e
+        val sw = s + w
+    }
 }
+
+val DIRS4 = listOf(w, e, s, n)
+val DIRSD = listOf(nw, ne, sw, se)
+val DIRS8 = listOf(Vec2(-1, -1), Vec2(-1, 0),Vec2(-1, 1), Vec2(0, 1), Vec2(1, 1), Vec2(1, 0), Vec2(1, -1), Vec2(0, -1))
 
 fun Vec2.dot(other: Vec2): Long = x * other.x + y * other.y
 fun Vec2.length() = sqrt((x * x + y * y).toDouble())
@@ -46,10 +71,6 @@ val Vec3.xy: Vec2 get() = Vec2(x, y)
 
 operator fun<T> List<List<List<T>>>.get(vec3: Vec3) = this[vec3.i][vec3.j][vec3.k]
 operator fun<T> List<List<MutableList<T>>>.set(vec3: Vec3, value: T) { this[vec3.i][vec3.j][vec3.k] = value }
-
-val DIRS4 = listOf(Vec2(-1, 0), Vec2(0, 1), Vec2(1, 0), Vec2(0, -1))
-val DIRSD = listOf(Vec2(-1, -1), Vec2(-1, 1), Vec2(1, -1), Vec2(1, 1))
-val DIRS8 = listOf(Vec2(-1, -1), Vec2(-1, 0),Vec2(-1, 1), Vec2(0, 1), Vec2(1, 1), Vec2(1, 0), Vec2(1, -1), Vec2(0, -1))
 
 fun Vec2.neighbors4(): List<Vec2> = DIRS4.map { this + it }
 fun Vec2.neighbors8(): List<Vec2> = DIRS8.map { this + it }

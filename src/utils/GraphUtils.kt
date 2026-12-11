@@ -56,8 +56,11 @@ fun <T> bfs(starts: Iterable<T>, neighbors: (T) -> Iterable<T>): Map<T, Int> {
 
 fun <T> bfs(start: T, neighbors: (T) -> Iterable<T>): Map<T, Int> = bfs(listOf(start), neighbors)
 
-/** Weighted shortest distances; neighbors yields (node, edge cost) pairs with cost >= 0. */
-fun <T> dijkstra(starts: Iterable<T>, neighbors: (T) -> Iterable<Pair<T, Long>>): Map<T, Long> {
+/**
+ * Weighted shortest distances; neighbors yields (node, edge cost) pairs with cost >= 0.
+ * With a [target], stops once it is reached: its distance is exact, others may not be final.
+ */
+fun <T> dijkstra(starts: Iterable<T>, target: T? = null, neighbors: (T) -> Iterable<Pair<T, Long>>): Map<T, Long> {
     val dist = HashMap<T, Long>()
     val queue = PriorityQueue<Pair<T, Long>>(compareBy { it.second })
     for (s in starts) {
@@ -67,6 +70,7 @@ fun <T> dijkstra(starts: Iterable<T>, neighbors: (T) -> Iterable<Pair<T, Long>>)
     while (queue.isNotEmpty()) {
         val (cur, d) = queue.poll()
         if (d > dist.getValue(cur)) continue
+        if (cur == target) break // its distance is final once it's taken out of the queue
         for ((next, cost) in neighbors(cur)) {
             val nd = d + cost
             if (nd < (dist[next] ?: Long.MAX_VALUE)) {
@@ -78,8 +82,8 @@ fun <T> dijkstra(starts: Iterable<T>, neighbors: (T) -> Iterable<Pair<T, Long>>)
     return dist
 }
 
-fun <T> dijkstra(start: T, neighbors: (T) -> Iterable<Pair<T, Long>>): Map<T, Long> =
-    dijkstra(listOf(start), neighbors)
+fun <T> dijkstra(start: T, target: T? = null, neighbors: (T) -> Iterable<Pair<T, Long>>): Map<T, Long> =
+    dijkstra(listOf(start), target, neighbors)
 
 /** Parses "key: a b c" lines into an adjacency map. */
 fun List<String>.toAdjacency(): Map<String, List<String>> = associate { line ->

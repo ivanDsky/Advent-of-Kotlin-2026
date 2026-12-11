@@ -1,7 +1,6 @@
 package day10
 
 import utils.*
-import java.util.PriorityQueue
 
 typealias Grid = MutableList<MutableList<Char>>
 
@@ -28,8 +27,6 @@ fun main() {
         return grids.foldRight(1L) { it, acc -> acc * it.solve() }
     }
 
-    val dist: MutableMap<List<Vec2>, Long> = mutableMapOf()
-
     fun List<Vec2>.move(grid: Grid, dir: Vec2): List<Vec2> {
         val ret = mutableListOf<Vec2>()
         for(i in indices) {
@@ -51,27 +48,19 @@ fun main() {
     fun Grid.solve2(): Long {
         val startPos = positions().filter { this[it] == '@' }.toList()
         val endPos = positions().filter { this[it] == 'S' }.toList()
-        dist.clear()
-        dist[startPos] = 0
 
         bfsApprox = endPos.map { pos -> bfs(pos) { p ->
             DIRS4.mapNotNull { if(this[p + it] != '#') p + it else null }
         } }
 
-        val queue = PriorityQueue<Pair<Long, List<Vec2>>>(compareBy { it.first })
-        queue += startPos.approx() to startPos
-        while (queue.isNotEmpty()) {
-            val pos = queue.poll().second
-            val depth = dist.getValue(pos)
-            if (pos == endPos) return depth
-            for (dir in DIRS4) {
+        val res = dijkstra<List<Vec2>>(startPos, target = endPos) { pos ->
+            DIRS4.map { dir ->
                 val npos = pos.move(this, dir)
-                if (depth + 1 >= (dist[npos] ?: Long.MAX_VALUE)) continue
-                dist[npos] = depth + 1
-                queue += depth + 1 + npos.approx() to npos
+                npos to 1 + npos.approx() - pos.approx()
             }
         }
-        return -1L
+
+        return res[endPos]!! + startPos.approx()
     }
 
     fun part2(input: List<String>): Long {
